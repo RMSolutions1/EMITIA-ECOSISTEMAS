@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PNPM_VERSION: "9.15.0"
+  NODE_VERSION: "20"
+
+jobs:
+  lint-build-test:
+    name: Lint, build & test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: emitia
+          POSTGRES_PASSWORD: emitia_ci
+          POSTGRES_DB: emitia_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U emitia -d emitia_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://emitia:emitia_ci@localhost:5432/emitia_test
+      NEXTAUTH_SECRET: ci-nextauth-secret-min-32-chars-long
+      NEXTAUTH_URL: http://localhost:3000
+      CRON_SECRET: ci-cron-secret
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Prisma generate
+        run: pnpm --filter emitia-erp exec prisma generate
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Build
+        run: pnpm build
+
+      - name: Prisma migrate (test DB)
+        run: pnpm --filter emitia-erp exec prisma migrate deploy
+
+      - name: Typecheck
+        working-directory: apps/emitia-erp
+        run: pnpm exec tsc --noEmit
+
+      - name: Verify integrations (smoke)
+        working-directory: apps/emitia-erp
+        run: pnpm verify || true
+        continue-on-error: true

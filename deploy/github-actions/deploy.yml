@@ -1,0 +1,54 @@
+name: Deploy to CloudPanel
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Rama a desplegar
+        required: false
+        default: main
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy via SSH
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout (metadata)
+        uses: actions/checkout@v4
+
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.CLOUDPANEL_HOST }}
+          username: ${{ secrets.CLOUDPANEL_USER }}
+          key: ${{ secrets.CLOUDPANEL_SSH_KEY }}
+          port: ${{ secrets.CLOUDPANEL_SSH_PORT || 22 }}
+          script_stop: true
+          command_timeout: 15m
+          script: |
+            set -euo pipefail
+            BRANCH="${{ github.event.inputs.branch || 'main' }}"
+            APP_DIR="${{ secrets.EMITIA_APP_DIR || '/home/cloudpanel/htdocs/emitia.com.ar/EMITIA-ECOSYSTEM' }}"
+            DEPLOY_SCRIPT="$APP_DIR/infrastructure/cloudpanel/deploy.sh"
+
+            if [[ ! -x "$DEPLOY_SCRIPT" ]]; then
+              chmod +x "$DEPLOY_SCRIPT"
+            fi
+
+            export EMITIA_APP_DIR="$APP_DIR"
+            export EMITIA_PM2_APP="${{ secrets.EMITIA_PM2_APP || 'emitia-erp' }}"
+            bash "$DEPLOY_SCRIPT" "$BRANCH"
+
+      - name: Post-deploy health check
+        run: |
+          curl -fsS --retry 3 --retry-delay 5 \
+            "${{ secrets.EMITIA_HEALTH_URL || 'https://app.emitia.com.ar/api/health/db' }}"

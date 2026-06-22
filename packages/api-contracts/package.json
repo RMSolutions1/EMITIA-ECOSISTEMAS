@@ -1,0 +1,11 @@
+{
+  "name": "@emitia/api-contracts",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./src/openapi.yaml",
+  "exports": {
+    "./openapi.yaml": "./src/openapi.yaml",
+    ".": "./src/openapi.yaml"
+  },
+  "files": ["src"]
+}

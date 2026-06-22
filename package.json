@@ -1,0 +1,16 @@
+{
+  "name": "emitia-ecosystem",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "db:generate": "turbo db:generate",
+    "db:migrate": "pnpm --filter @emitia/database exec prisma migrate dev",
+    "db:local": "docker compose -f infrastructure/docker/docker-compose.yml up -d"
+  },
+  "devDependencies": {
+    "turbo": "^2.3.3"
+  }
+}

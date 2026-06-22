@@ -1,0 +1,243 @@
+openapi: 3.0.3
+info:
+  title: EMITIA API
+  version: 1.0.0
+  description: Contrato OpenAPI v1 para el ecosistema EMITIA (ERP, portales y POS).
+servers:
+  - url: https://api.emitia.com.ar/v1
+    description: Producción
+  - url: http://localhost:3000/api
+    description: Desarrollo local (emitia-erp)
+tags:
+  - name: Auth
+  - name: Invoices
+  - name: Customers
+  - name: Products
+  - name: Payments
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Iniciar sesión
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+      responses:
+        '200':
+          description: Sesión creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '401':
+          description: Credenciales inválidas
+  /invoices:
+    get:
+      tags: [Invoices]
+      summary: Listar comprobantes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [borrador, emitida, anulada] }
+        - name: customerId
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Lista de comprobantes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Invoice'
+    post:
+      tags: [Invoices]
+      summary: Crear comprobante
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceCreate'
+      responses:
+        '201':
+          description: Comprobante creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+  /invoices/{id}:
+    get:
+      tags: [Invoices]
+      summary: Obtener comprobante
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Detalle del comprobante
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+        '404':
+          description: No encontrado
+  /invoices/{id}/cae:
+    post:
+      tags: [Invoices]
+      summary: Solicitar CAE AFIP
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: CAE obtenido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CAEResponse'
+  /customers:
+    get:
+      tags: [Customers]
+      summary: Listar clientes
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de clientes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Customer'
+  /products:
+    get:
+      tags: [Products]
+      summary: Listar productos
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: search
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Lista de productos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Product'
+  /payments/mercadopago:
+    post:
+      tags: [Payments]
+      summary: Crear preferencia de pago MercadoPago
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [invoiceId]
+              properties:
+                invoiceId: { type: string }
+      responses:
+        '200':
+          description: URL de checkout
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  initPoint: { type: string, format: uri }
+                  preferenceId: { type: string }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    AuthSession:
+      type: object
+      properties:
+        token: { type: string }
+        user:
+          type: object
+          properties:
+            id: { type: string }
+            email: { type: string }
+            role: { type: string }
+            companyId: { type: string }
+    Invoice:
+      type: object
+      properties:
+        id: { type: string }
+        invoiceNumber: { type: string }
+        invoiceType: { type: string }
+        status: { type: string }
+        customerName: { type: string }
+        total: { type: number }
+        cae: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+    InvoiceCreate:
+      type: object
+      required: [customerName, items, total]
+      properties:
+        customerName: { type: string }
+        customerDocument: { type: string }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              quantity: { type: number }
+              unitPrice: { type: number }
+        total: { type: number }
+    CAEResponse:
+      type: object
+      properties:
+        success: { type: boolean }
+        cae: { type: string }
+        caeVencimiento: { type: string }
+        qrUrl: { type: string }
+    Customer:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        document: { type: string }
+        email: { type: string }
+    Product:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        sku: { type: string }
+        price: { type: number }
+        stock: { type: number }

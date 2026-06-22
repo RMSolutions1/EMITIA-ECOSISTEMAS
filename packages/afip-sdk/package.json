@@ -1,0 +1,32 @@
+{
+  "name": "@emitia/afip-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./fiscal-mapping": {
+      "types": "./dist/fiscal-mapping.d.ts",
+      "default": "./dist/fiscal-mapping.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@emitia/database": "workspace:*",
+    "node-forge": "^1.4.0",
+    "soap": "^1.9.3",
+    "xml2js": "^0.6.2"
+  },
+  "devDependencies": {
+    "@types/node": "20.6.2",
+    "@types/node-forge": "^1",
+    "@types/xml2js": "^0",
+    "typescript": "5.2.2"
+  }
+}
